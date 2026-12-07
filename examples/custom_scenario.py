@@ -1,4 +1,5 @@
 """Stress your own fund parameters: `python -m examples.custom_scenario`."""
+
 from sim.model import PoolParams, Scenario, simulate
 
 

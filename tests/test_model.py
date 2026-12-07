@@ -2,8 +2,24 @@ import random
 import unittest
 from dataclasses import replace
 
-from scenarios import ALL, BASELINE, NAV_SHOCK_3, NAV_SHOCK_12, NAV_SHOCK_12, ORACLE_OUTAGE, REDEMPTION_DELAY, REDEMPTION_GATE
-from sim.model import PoolParams, Scenario, nav_path, pool_view, recommend_collateral_factor, simulate
+from scenarios import (
+    ALL,
+    BASELINE,
+    NAV_SHOCK_3,
+    NAV_SHOCK_12,
+    ORACLE_OUTAGE,
+    REDEMPTION_DELAY,
+    REDEMPTION_GATE,
+)
+from sim.model import (
+    PoolParams,
+    Scenario,
+    fill_auction,
+    nav_path,
+    pool_view,
+    recommend_collateral_factor,
+    simulate,
+)
 
 
 class ModelTests(unittest.TestCase):
@@ -40,7 +56,9 @@ class ModelTests(unittest.TestCase):
     def test_gate_is_worse_than_instant_redemption(self):
         p = replace(PoolParams(), collateral_factor=0.98)
         gate = simulate(p, REDEMPTION_GATE, paths=150, seed=4)
-        shock = simulate(p, replace(REDEMPTION_GATE, redemption_available=True, exit_slippage=0.0), paths=150, seed=4)
+        shock = simulate(
+            p, replace(REDEMPTION_GATE, redemption_available=True, exit_slippage=0.0), paths=150, seed=4
+        )
         self.assertGreaterEqual(gate.mean_bad_debt_pct, shock.mean_bad_debt_pct)
 
     def test_recommendation_is_monotone_and_within_grid(self):
@@ -51,10 +69,22 @@ class ModelTests(unittest.TestCase):
         if best is not None:
             self.assertIn(best, cfs)
 
-    def test_delay_scenario_runs(self):
+    def test_auction_fill_takes_part_of_the_lot_or_part_of_the_bid(self):
+        self.assertEqual(fill_auction(1.0, 0.8), (0.8, 1.0))
+        self.assertEqual(fill_auction(0.6, 0.8), (1.0, 0.6 / 0.8))
+        self.assertEqual(fill_auction(0.0, 0.8), (1.0, 0.0))
+
+    def test_stress_scenarios_liquidate_borrowers(self):
         for s in (REDEMPTION_DELAY, ORACLE_OUTAGE):
             r = simulate(PoolParams(), s, paths=30, seed=1)
-            self.assertGreaterEqual(r.mean_liquidated_pct, 0.0)
+            self.assertGreater(r.mean_liquidated_pct, 0.0)
+
+    def test_only_delayed_redemption_leaves_keepers_with_losses(self):
+        p = replace(PoolParams(), collateral_factor=0.98)
+        delayed = simulate(p, REDEMPTION_DELAY, paths=150, seed=6)
+        instant = simulate(p, replace(REDEMPTION_DELAY, redemption_delay_days=0), paths=150, seed=6)
+        self.assertGreater(delayed.mean_keeper_loss_pct, 0.0)
+        self.assertEqual(instant.mean_keeper_loss_pct, 0.0)
 
 
 if __name__ == "__main__":

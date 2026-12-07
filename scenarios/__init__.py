@@ -1,4 +1,5 @@
 """Stress scenario catalogue. Each module-level constant is a `sim.model.Scenario`."""
+
 from sim.model import Scenario
 
 BASELINE = Scenario(
@@ -35,7 +36,9 @@ ORACLE_OUTAGE = Scenario(
     shock_size=0.10,
     shock_days=3,
     oracle_freeze_days=2,
-    description="10% NAV decline while the NAV feed is frozen at the old price for two days.",
+    description="10% NAV decline while the pool cannot act on it for two days: the NAV feed is late, "
+    "or the old value keeps being re-signed. (Blend rejects prices older than 24 hours, so a silent feed "
+    "blocks liquidations too.)",
 )
 
 REDEMPTION_GATE = Scenario(

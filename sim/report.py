@@ -1,4 +1,5 @@
 """Generate the collateral-factor report: `python -m sim.report`."""
+
 from __future__ import annotations
 
 import argparse
@@ -20,6 +21,7 @@ def build(paths: int, seed: int) -> str:
         f"(paths per cell = {paths}, seed = {seed}). Deterministic: rerunning reproduces this file.\n"
     )
     out.append("## Recommendation\n")
+    zero = max((cf for cf, row in table.items() if all(r.p99_bad_debt_pct == 0.0 for r in row)), default=None)
     if best is None:
         out.append("No tested collateral factor met the risk budget in every scenario.\n")
     else:
@@ -31,6 +33,11 @@ def build(paths: int, seed: int) -> str:
         out.append(
             "Treat this as a starting point for a pilot pool, not a final parameter: it is an illustrative "
             "model with the limits listed at the end, and it is not an audit or financial advice.\n"
+        )
+    if zero is not None:
+        out.append(
+            f"For a first pilot pool, **{zero:.3f}** is the more conservative choice: the highest tested "
+            "value with a p99 bad debt of exactly zero in every scenario.\n"
         )
     out.append("## Scenarios\n")
     for s in ALL:
@@ -54,6 +61,11 @@ def build(paths: int, seed: int) -> str:
     for cf in sorted(table):
         out.append(f"| {cf:.3f} | " + " | ".join(f"{r.mean_keeper_loss_pct:.3f}" for r in table[cf]) + " |")
     out.append("")
+    out.append(
+        "Keeper losses under T+2 barely change with the collateral factor: the auction hands over only about "
+        "as much collateral as the debt is worth, so a keeper that holds it through a falling NAV loses "
+        "money at any factor. Delayed redemption needs a larger keeper margin or a queued redeemer.\n"
+    )
     out.append("## Model limits\n")
     out.extend(
         [
@@ -61,8 +73,9 @@ def build(paths: int, seed: int) -> str:
             "* Static borrowers: no top-ups, interest or voluntary deleveraging, which would lower bad debt.",
             "* One collateral and one debt asset; debt assumed to hold its value.",
             "* Shock sizes are assumptions, not fitted to SAFO or BENJI history.",
-            "* The keeper is rational and always has working capital; real keepers can be capital constrained.",
-            "* Blend auction mechanics are reduced to the 200-block lot/bid modifiers.",
+            "* The keeper is rational and always has working capital; real keepers may be short of it.",
+            "* Blend auction mechanics are reduced to the 200-block lot/bid modifiers on the whole position.",
+            "* Lender withdrawals and pool utilization are not modelled.",
         ]
     )
     return "\n".join(out) + "\n"

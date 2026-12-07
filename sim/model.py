@@ -6,13 +6,16 @@ Simplifications (all deliberate, see README "Model limits"):
 * Borrowers are static (no top-ups, no interest, no voluntary repayment).
 * The liquidator is rational and risk-aware: it fills the first moment the
   *expected* recovery covers the debt plus a required margin.
+* The whole position is auctioned. Blend v2 can auction only part of it, which
+  does not change bad debt when the collateral still covers the debt.
 """
+
 from __future__ import annotations
 
 import bisect
 import math
 import random
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, replace
 
 
 @dataclass(frozen=True)
@@ -20,14 +23,14 @@ class Scenario:
     """A stress scenario. Sizes are fractions (0.03 = 3%)."""
 
     name: str
-    shock_size: float = 0.0          # total NAV decline
-    shock_days: int = 1              # decline is spread over this many days
-    jump_prob_per_day: float = 0.0   # random background jumps (baseline noise)
+    shock_size: float = 0.0  # total NAV decline
+    shock_days: int = 1  # decline is spread over this many days
+    jump_prob_per_day: float = 0.0  # random background jumps (baseline noise)
     jump_mean: float = 0.0
-    redemption_delay_days: int = 0   # issuer settles redemption this many days later
+    redemption_delay_days: int = 0  # issuer settles redemption this many days later
     redemption_available: bool = True
-    exit_slippage: float = 0.0       # DEX fallback haircut when redemption is unavailable
-    oracle_freeze_days: int = 0      # oracle keeps the pre-shock price this long
+    exit_slippage: float = 0.0  # DEX fallback haircut when redemption is unavailable
+    oracle_freeze_days: int = 0  # oracle keeps the pre-shock price this long
     description: str = ""
 
 
@@ -36,10 +39,10 @@ class PoolParams:
     collateral_factor: float = 0.90
     liability_factor: float = 1.0
     n_borrowers: int = 60
-    h0_low: float = 1.01             # initial health factor range of borrowers
+    h0_low: float = 1.01  # initial health factor range of borrowers
     h0_high: float = 1.30
-    base_margin: float = 0.002       # keeper margin over debt
-    risk_aversion: float = 2.0       # z-score on NAV variance during the redemption delay
+    base_margin: float = 0.002  # keeper margin over debt
+    risk_aversion: float = 2.0  # z-score on NAV variance during the redemption delay
     stress_daily_vol: float = 0.004  # vol the keeper assumes while holding inventory
     horizon_days: int = 30
     nav_drift_per_day: float = 0.00012
@@ -86,6 +89,17 @@ def keeper_margin(p: PoolParams, s: Scenario) -> float:
     return margin
 
 
+def fill_auction(expected: float, need: float) -> tuple[float, float]:
+    """(lot, bid) fractions at which a keeper fills a Blend Dutch auction.
+
+    The lot ramps from 0 to 1 first, then the bid decays from 1 to 0. The keeper
+    fills as soon as `lot * expected >= bid * need`.
+    """
+    if expected >= need:
+        return (need / expected if expected > 0 else 1.0), 1.0
+    return 1.0, max(0.0, expected / need)
+
+
 def run_path(p: PoolParams, s: Scenario, rng: random.Random) -> PathResult:
     nav, start = nav_path(p, s, rng)
     seen = pool_view(nav, start, s)
@@ -116,14 +130,10 @@ def run_path(p: PoolParams, s: Scenario, rng: random.Random) -> PathResult:
         else:
             expected = coll * true_nav * (1.0 - s.exit_slippage)
             realized = expected
-        need = debt * (1.0 + margin)
-        if expected >= need:
-            bid_mod = 1.0
-        else:
-            bid_mod = max(0.0, expected / need)
+        lot_mod, bid_mod = fill_auction(expected, debt * (1.0 + margin))
         res.bad_debt += debt * (1.0 - bid_mod)
         paid = debt * bid_mod
-        res.keeper_loss += max(0.0, paid - realized)
+        res.keeper_loss += max(0.0, paid - lot_mod * realized)
     return res
 
 
@@ -138,7 +148,6 @@ class Summary:
     prob_bad_debt: float
     mean_keeper_loss_pct: float
     mean_liquidated_pct: float
-    extra: dict = field(default_factory=dict)
 
 
 def percentile(values: list[float], q: float) -> float:
