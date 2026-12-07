@@ -13,7 +13,7 @@ the risk companion of [ballast-contracts](https://github.com/Ballast667/ballast-
 
 ## Install
 
-Python 3.11 or later. No third-party packages.
+Python 3.11 or later. No third-party packages are needed to run it (contributors use `ruff==0.17.6` for lint).
 
 ```sh
 git clone https://github.com/Ballast667/ballast-simulation
@@ -74,5 +74,5 @@ See [SECURITY.md](SECURITY.md). No keys or network access are needed.
 
 ## Contributing and license
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) and the starter backlog in [docs/ISSUES.md](docs/ISSUES.md).
+See [CONTRIBUTING.md](CONTRIBUTING.md) and the starter backlog in [docs/wave-issues.md](docs/wave-issues.md).
 Licensed under [Apache-2.0](LICENSE).
