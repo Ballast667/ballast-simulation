@@ -1,0 +1,8 @@
+# Contributing
+
+1. Pick an issue (see `docs/ISSUES.md`) and comment on it before starting.
+2. Keep pull requests focused and use Conventional Commit messages (`feat:`, `fix:`, `test:`, `docs:`).
+3. Add or update tests, then run `python -m unittest discover -s tests -t .`.
+4. If model behaviour changes, run `python -m sim.report` and commit the new report; CI checks it matches.
+5. Use only the standard library unless an issue says otherwise.
+6. Open the PR with `Closes #<issue>`.
