@@ -1,0 +1,23 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Compile
+        run: python -m compileall -q sim scenarios tests examples
+      - name: Unit tests
+        run: python -m unittest discover -s tests -t .
+      - name: Example
+        run: python -m examples.custom_scenario
+      - name: Report is reproducible
+        run: |
+          python -m sim.report
+          git diff --exit-code reports/
