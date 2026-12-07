@@ -1,4 +1,10 @@
 __pycache__/
 *.pyc
 .venv/
+build/
+dist/
+node_modules/
 .env
+.env.*
+!.env.example
+.ruff_cache/
