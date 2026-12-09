@@ -1,5 +1,7 @@
 # ballast-simulation
 
+**Documentation:** <https://joseph-6.gitbook.io/ballast-documentation/>
+
 Stress tests that help pick a collateral factor for tokenized-fund collateral (money-market fund tokens) in a
 Blend-style lending pool on Stellar.
 
@@ -76,3 +78,13 @@ See [SECURITY.md](SECURITY.md). No keys or network access are needed.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) and the starter backlog in [docs/wave-issues.md](docs/wave-issues.md).
 Licensed under [Apache-2.0](LICENSE).
+
+## Maintainers
+
+| Name | GitHub |
+| --- | --- |
+| Adeniyi Eniola | [Ennyblack](https://github.com/Ennyblack) |
+
+## Contributors
+
+[![Contributors](https://contrib.rocks/image?repo=Ballast667/ballast-simulation)](https://github.com/Ballast667/ballast-simulation/graphs/contributors)
