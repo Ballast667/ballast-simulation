@@ -60,7 +60,7 @@ The current result is in [reports/mmf-collateral-factor.md](reports/mmf-collater
 
 ## Model limits
 
-The model is illustrative. Shock sizes are assumptions, not fitted to any real fund; borrowers never top up; time
+The model is a simplified one. Shock sizes are assumptions, not fitted to any real fund; borrowers never top up; time
 steps are daily; debt is assumed stable; keepers always have capital. See the end of the report. It is not an
 audit and not financial advice.
 

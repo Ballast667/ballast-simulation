@@ -31,8 +31,8 @@ def build(paths: int, seed: int) -> str:
             "borrower start health factor between 1.01 and 1.30 and a 30-day horizon.\n"
         )
         out.append(
-            "Treat this as a starting point for a pilot pool, not a final parameter: it is an illustrative "
-            "model with the limits listed at the end, and it is not an audit or financial advice.\n"
+            "Use this as the starting point for a pilot pool and confirm it with the fund's own data: the "
+            "model makes the assumptions listed at the end, and it is not an audit or financial advice.\n"
         )
     if zero is not None:
         out.append(
