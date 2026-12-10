@@ -89,3 +89,46 @@ class ModelTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class IntradayModelTests(unittest.TestCase):
+    def test_intraday_and_daily_agree_when_nav_is_flat(self):
+        from sim.model import fill_auction_intraday
+
+        # Flat NAV after a one-step drop: both daily fill_auction and intraday 200-block auction must match
+        flat_nav = [1.0, 0.85, 0.85, 0.85, 0.85, 0.85]
+        p = PoolParams(steps_per_day=48, auction_blocks=200, block_seconds=5.0)
+        s = Scenario(name="flat")
+        for need in (0.60, 0.85, 0.95, 1.20):
+            daily_lot, daily_bid = fill_auction(0.85, need)
+            intra_lot, intra_bid, _ = fill_auction_intraday(flat_nav, 1, 1.0, need, p, s)
+            self.assertAlmostEqual(intra_lot, daily_lot, places=9)
+            self.assertAlmostEqual(intra_bid, daily_bid, places=9)
+
+        # Full simulate() agreement on zero-drift, zero-noise flat NAV (no shock)
+        base = PoolParams(nav_drift_per_day=0.0, nav_noise_per_day=0.0, n_borrowers=30)
+        flat_scenario = Scenario(name="flat_zero")
+        d = simulate(replace(base, steps_per_day=1), flat_scenario, paths=40, seed=11)
+        i = simulate(replace(base, steps_per_day=24), flat_scenario, paths=40, seed=11)
+        self.assertEqual(d.mean_bad_debt_pct, i.mean_bad_debt_pct)
+        self.assertEqual(d.mean_liquidated_pct, i.mean_liquidated_pct)
+        self.assertEqual(d.mean_keeper_loss_pct, i.mean_keeper_loss_pct)
+
+    def test_intraday_auction_captures_mid_auction_nav_drop(self):
+        from sim.model import fill_auction_intraday
+
+        # 5-minute buckets (288/day): 400 blocks @ 5s = 2000s (~6.67 buckets).
+        # Start NAV=0.80 (< need=0.95), then drops to 0.70 mid-auction before bid decays enough to fill.
+        nav = [1.0, 0.80, 0.80, 0.70, 0.70, 0.70, 0.70, 0.70, 0.70]
+        p = PoolParams(steps_per_day=288, auction_blocks=200, block_seconds=5.0)
+        s = Scenario(name="mid_drop")
+        lot, bid, fill_step = fill_auction_intraday(nav, 1, 1.0, 0.95, p, s)
+        self.assertEqual(lot, 1.0)
+        self.assertGreater(fill_step, 2)
+        self.assertLess(bid, 0.80 / 0.95)
+        self.assertAlmostEqual(bid, 0.70 / 0.95, places=6)
+
+    def test_intraday_simulate_runs_for_stress_scenarios(self):
+        p = PoolParams(steps_per_day=24, collateral_factor=0.92)
+        r = simulate(p, NAV_SHOCK_12, paths=40, seed=3)
+        self.assertGreater(r.mean_liquidated_pct, 0.0)
