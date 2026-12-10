@@ -66,6 +66,12 @@ def build(paths: int, seed: int) -> str:
         "as much collateral as the debt is worth, so a keeper that holds it through a falling NAV loses "
         "money at any factor. Delayed redemption needs a larger keeper margin or a queued redeemer.\n"
     )
+    out.append("## Required keeper capital (p99 peak locked, % of borrowed value)\n")
+    out.append("| CF | " + " | ".join(s.name for s in ALL) + " |")
+    out.append("|---|" + "---|" * len(ALL))
+    for cf in sorted(table):
+        out.append(f"| {cf:.3f} | " + " | ".join(f"{r.p99_required_capital_pct:.1f}" for r in table[cf]) + " |")
+    out.append("")
     out.append("## Model limits\n")
     out.extend(
         [

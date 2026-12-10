@@ -87,5 +87,28 @@ class ModelTests(unittest.TestCase):
         self.assertEqual(instant.mean_keeper_loss_pct, 0.0)
 
 
+
+    def test_bad_debt_rises_as_keeper_capital_shrinks(self) -> None:
+        s = Scenario(
+            name="t2_multi_day_shock",
+            shock_size=0.08,
+            shock_days=4,
+            redemption_delay_days=2,
+        )
+        unlimited = simulate(PoolParams(collateral_factor=0.96, keeper_capital_fraction=None), s, paths=80, seed=5)
+        tight = simulate(PoolParams(collateral_factor=0.96, keeper_capital_fraction=0.02), s, paths=80, seed=5)
+        zero_cap = simulate(PoolParams(collateral_factor=0.96, keeper_capital_fraction=0.0), s, paths=80, seed=5)
+
+        self.assertGreater(unlimited.p99_required_capital_pct, 0.0)
+        self.assertGreaterEqual(tight.mean_bad_debt_pct, unlimited.mean_bad_debt_pct)
+        self.assertGreater(zero_cap.mean_bad_debt_pct, unlimited.mean_bad_debt_pct)
+
+    def test_report_includes_required_keeper_capital_table(self) -> None:
+        from sim.report import build
+
+        md = build(paths=15, seed=1)
+        self.assertIn("## Required keeper capital (p99 peak locked, % of borrowed value)", md)
+
+
 if __name__ == "__main__":
     unittest.main()
