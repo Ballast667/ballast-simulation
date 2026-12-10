@@ -3,17 +3,49 @@
 from __future__ import annotations
 
 import argparse
+from dataclasses import asdict
+import json
 from pathlib import Path
+from typing import Any
 
 from scenarios import ALL
-from sim.model import PoolParams, recommend_collateral_factor
+from sim.model import PoolParams, Summary, recommend_collateral_factor
 
 CFS = [round(0.80 + 0.02 * i, 2) for i in range(0, 11)]  # 0.80 .. 1.00
 
 
-def build(paths: int, seed: int) -> str:
+def _compute(paths: int, seed: int) -> tuple[float | None, float | None, dict[float, list[Summary]]]:
     p = PoolParams()
     best, table = recommend_collateral_factor(p, ALL, CFS, paths=paths, seed=seed)
+    zero = max((cf for cf, row in table.items() if all(r.p99_bad_debt_pct == 0.0 for r in row)), default=None)
+    return best, zero, table
+
+
+def build_json(paths: int, seed: int) -> dict[str, Any]:
+    """Build a machine-readable JSON-serializable report dictionary."""
+    best, zero, table = _compute(paths, seed)
+    return {
+        "paths": paths,
+        "seed": seed,
+        "recommendation": {
+            "collateral_factor": best,
+            "conservative_collateral_factor": zero,
+        },
+        "scenarios": [s.name for s in ALL],
+        "table": {
+            f"{cf:.2f}": [asdict(r) for r in table[cf]]
+            for cf in sorted(table)
+        },
+    }
+
+
+def _render_markdown(
+    paths: int,
+    seed: int,
+    best: float | None,
+    zero: float | None,
+    table: dict[float, list[Summary]],
+) -> str:
     out = []
     out.append("# Suggested collateral factor: money-market fund token\n")
     out.append(
@@ -21,7 +53,6 @@ def build(paths: int, seed: int) -> str:
         f"(paths per cell = {paths}, seed = {seed}). Deterministic: rerunning reproduces this file.\n"
     )
     out.append("## Recommendation\n")
-    zero = max((cf for cf, row in table.items() if all(r.p99_bad_debt_pct == 0.0 for r in row)), default=None)
     if best is None:
         out.append("No tested collateral factor met the risk budget in every scenario.\n")
     else:
@@ -81,17 +112,44 @@ def build(paths: int, seed: int) -> str:
     return "\n".join(out) + "\n"
 
 
-def main() -> None:
+def build(paths: int, seed: int) -> str:
+    best, zero, table = _compute(paths, seed)
+    return _render_markdown(paths, seed, best, zero, table)
+
+
+def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--paths", type=int, default=300)
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--out", default="reports/mmf-collateral-factor.md")
-    a = ap.parse_args()
-    text = build(a.paths, a.seed)
+    ap.add_argument("--json", dest="json_out", default=None, help="Optional path to write JSON report output")
+    a = ap.parse_args(argv)
+
+    best, zero, table = _compute(a.paths, a.seed)
+    text = _render_markdown(a.paths, a.seed, best, zero, table)
     path = Path(a.out)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(text, encoding="utf-8", newline=chr(10))
+    path.write_text(text, encoding="utf-8", newline="\n")
     print(f"wrote {path}")
+
+    if a.json_out:
+        payload = {
+            "paths": a.paths,
+            "seed": a.seed,
+            "recommendation": {
+                "collateral_factor": best,
+                "conservative_collateral_factor": zero,
+            },
+            "scenarios": [s.name for s in ALL],
+            "table": {
+                f"{cf:.2f}": [asdict(r) for r in table[cf]]
+                for cf in sorted(table)
+            },
+        }
+        json_path = Path(a.json_out)
+        json_path.parent.mkdir(parents=True, exist_ok=True)
+        json_path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8", newline="\n")
+        print(f"wrote {json_path}")
 
 
 if __name__ == "__main__":
