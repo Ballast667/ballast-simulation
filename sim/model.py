@@ -47,6 +47,9 @@ class PoolParams:
     horizon_days: int = 30
     nav_drift_per_day: float = 0.00012
     nav_noise_per_day: float = 0.00002
+    repay_prob_per_day: float = 0.0  # daily prob of partial repayment when near liquidation
+    repay_health_trigger: float = 1.05  # health factor threshold at/below which borrower considers repaying
+    repay_fraction: float = 0.20  # fraction of remaining debt repaid on a top-up/deleverage event
 
 
 @dataclass
@@ -116,11 +119,26 @@ def run_path(p: PoolParams, s: Scenario, rng: random.Random) -> PathResult:
         coll = 1.0
         debt = coll * p.collateral_factor * p.liability_factor / h0
         res.borrowed += debt
-        threshold = 1.0 / h0
-        idx = bisect.bisect_right(running, -threshold)  # first day with seen < threshold
-        if idx >= len(running):
-            continue
-        t = idx + 1
+        if p.repay_prob_per_day <= 0.0:
+            threshold = 1.0 / h0
+            idx = bisect.bisect_right(running, -threshold)  # first day with seen < threshold
+            if idx >= len(running):
+                continue
+            t = idx + 1
+        else:
+            t = 0
+            eff_factor = coll * p.collateral_factor * p.liability_factor
+            for day in range(1, len(seen)):
+                if debt <= 0.0:
+                    break
+                health = (eff_factor * seen[day]) / debt
+                if health < 1.0:
+                    t = day
+                    break
+                if health <= p.repay_health_trigger and rng.random() < p.repay_prob_per_day:
+                    debt *= max(0.0, 1.0 - p.repay_fraction)
+            if t == 0:
+                continue
         res.liquidated += 1
         true_nav = nav[t]
         if s.redemption_available:
