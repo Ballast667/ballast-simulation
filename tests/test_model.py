@@ -87,5 +87,34 @@ class ModelTests(unittest.TestCase):
         self.assertEqual(instant.mean_keeper_loss_pct, 0.0)
 
 
+
+    def test_deleveraging_default_is_unchanged(self) -> None:
+        from pathlib import Path
+        from sim.report import build
+
+        checked_in = Path("reports/mmf-collateral-factor.md")
+        if checked_in.exists():
+            self.assertEqual(build(paths=300, seed=1), checked_in.read_text(encoding="utf-8"))
+
+    def test_borrower_deleveraging_reduces_liquidations_and_bad_debt(self) -> None:
+        s = Scenario(
+            name="slow_shock",
+            shock_size=0.06,
+            shock_days=5,
+            redemption_delay_days=2,
+        )
+        static_p = PoolParams(collateral_factor=0.96, repay_prob_per_day=0.0)
+        active_p = PoolParams(
+            collateral_factor=0.96,
+            repay_prob_per_day=0.8,
+            repay_health_trigger=1.20,
+            repay_fraction=0.35,
+        )
+        static_res = simulate(static_p, s, paths=120, seed=7)
+        active_res = simulate(active_p, s, paths=120, seed=7)
+        self.assertLess(active_res.mean_liquidated_pct, static_res.mean_liquidated_pct)
+        self.assertLessEqual(active_res.mean_bad_debt_pct, static_res.mean_bad_debt_pct)
+
+
 if __name__ == "__main__":
     unittest.main()
